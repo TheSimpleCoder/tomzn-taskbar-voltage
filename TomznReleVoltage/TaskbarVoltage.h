@@ -22,8 +22,8 @@ public:
 private:
 	static constexpr UINT PositionTimerId = 1;
 	static constexpr UINT VoltageMessage = WM_APP + 1;
-	static constexpr int WindowBaseWidth = 90;
-	static constexpr int WindowBaseHeight = 30;
+	static constexpr int WindowBaseWidth = 45;
+	static constexpr int WindowBaseHeight = 20;
 
 	static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 	LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);

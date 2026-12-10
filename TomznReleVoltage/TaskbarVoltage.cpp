@@ -74,7 +74,7 @@ TaskbarVoltage::TaskbarVoltage()
 			DWRITE_FONT_WEIGHT_SEMI_LIGHT,
 			DWRITE_FONT_STYLE_NORMAL,
 			DWRITE_FONT_STRETCH_NORMAL,
-			21.0f,
+			14.0f,
 			L"ru-RU",
 			&textFormat_
 		);
