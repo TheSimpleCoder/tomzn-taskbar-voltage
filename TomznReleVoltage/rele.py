@@ -1,6 +1,8 @@
 import tinytuya
 import base64
 import time
+import threading
+
 
 DEVICE_ID = ""
 devices = tinytuya.find_device(dev_id=DEVICE_ID)
@@ -17,6 +19,16 @@ def decode_voltage(value: str) -> float:
     return int.from_bytes(raw[:2], byteorder="big") / 10
 
 
+def online_worker(device, stop_event):
+    while not stop_event.is_set():
+        try:
+            device.set_value('35', 'online', nowait=True)
+        except Exception as error:
+            print(f"Online error: {error}")
+
+        stop_event.wait(3)
+
+
 def main():
     device = tinytuya.OutletDevice(
         dev_id=DEVICE_ID,
@@ -26,36 +38,47 @@ def main():
     )
 
     device.set_socketPersistent(True)
-
     device.send(device.generate_payload(tinytuya.DP_QUERY))
 
+    stop_event = threading.Event()
+
+    online_thread = threading.Thread(
+        target=online_worker,
+        args=(device, stop_event),
+        daemon=True
+    )
+
+    online_thread.start()
+
     last_heartbeat = time.monotonic()
-    device.set_value('35', 'online')
-    while True:
-        try:
-            data = device.receive()
 
-            if data and "dps" in data:
-                voltage = data["dps"].get(VOLTAGE_DP)
+    try:
+        while True:
+            try:
+                data = device.receive()
 
-                if voltage:
-                    print(f"VOLTAGE:{decode_voltage(voltage)}")
-                    time.sleep(3)
-                    device.set_value('35', 'online')
-                else:
-                    continue
+                if data and "dps" in data:
+                    voltage = data["dps"].get(VOLTAGE_DP)
 
-            if time.monotonic() - last_heartbeat >= HEARTBEAT_INTERVAL:
-                device.send(device.generate_payload(tinytuya.HEART_BEAT))
-                last_heartbeat = time.monotonic()
+                    if voltage is not None:
+                        print(f"VOLTAGE:{decode_voltage(voltage)}")
 
-        except (ValueError, TypeError, KeyError) as error:
-            print(f"Decode error: {error}")
+                if time.monotonic() - last_heartbeat >= HEARTBEAT_INTERVAL:
+                    device.send(
+                        device.generate_payload(tinytuya.HEART_BEAT)
+                    )
+                    last_heartbeat = time.monotonic()
 
-        except KeyboardInterrupt:
-            break
+            except (ValueError, TypeError, KeyError) as error:
+                print(f"Decode error: {error}")
 
-    device.close()
+    except KeyboardInterrupt:
+        pass
+
+    finally:
+        stop_event.set()
+        online_thread.join()
+        device.close()
 
 
 if __name__ == "__main__":
